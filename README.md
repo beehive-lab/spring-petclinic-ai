@@ -2,6 +2,42 @@
 
 [![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://github.com/spring-petclinic/spring-petclinic-ai) [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=7517918)
 
+## Run the assistant on your own GPU with jitLLM
+
+This branch adds a `jitllm` profile: the chatbot's model runs **inside the PetClinic JVM, on your
+GPU**, through [jitLLM](https://github.com/beehive-lab/jitllm) and
+[TornadoVM](https://github.com/beehive-lab/TornadoVM). No API key, no model server. The
+`ChatClient`, tools, chat memory and vector store are unchanged: jitLLM's Spring Boot starter provides
+the `ChatModel`, and [`src/jitllm`](src/jitllm/java/org/springframework/samples/petclinic/genai/jitllm)
+adds an `EmbeddingModel` over jitLLM's `EmbeddingSession` for the vets' vector store.
+
+You need:
+- JDK 25 (Spring Boot 4.2, Spring AI 2.1)
+- the TornadoVM SDK for your GPU, e.g. `sdk install tornadovm 8.2.0-jdk22plus-metal` on Apple
+  Silicon (`-cuda` or `-opencl` elsewhere), which sets `TORNADOVM_HOME`
+- [Qwen3-8B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-8B-GGUF) in `~/LLMModels/` and
+  [Qwen3-Embedding-0.6B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) in
+  `~/models/` (or set the paths in
+  [`application-jitllm.properties`](src/main/resources/application-jitllm.properties))
+
+```bash
+./mvnw -Pjitllm,'!openai' -DskipTests package
+./run-jitllm.sh            # java @$TORNADOVM_HOME/tornado-argfile ... -jar ... --spring.profiles.active=jitllm
+```
+
+Open http://localhost:8080 and ask the chatbot the questions below. The first answer takes about
+20 s while TornadoVM compiles the GPU kernels; on the first start the 256 vets are also embedded
+on the GPU and saved to `data/`.
+
+- `THINKING=1 ./run-jitllm.sh`: let Qwen 3 reason before it answers (slower).
+- JDK AOT cache: `native/train-aot.sh`, then
+  `PETCLINIC_JAR=target/aot-jitllm/petclinic-jitllm.jar JAVA_OPTS=-XX:AOTCache=target/aot-jitllm/app.aot ./run-jitllm.sh`.
+- GraalVM native image, GPU included: `native/build-jitllm-native.sh` (needs GraalVM 25 and one
+  tracing run on the GPU, which the script does), then `NATIVE=1 ./run-jitllm.sh`.
+
+Benchmarks against Spring AI + Ollama are in
+[beehive-lab/bench-spring-petclinic-ai](https://github.com/beehive-lab/bench-spring-petclinic-ai).
+
 ## Understanding the Spring Petclinic AI application
 
 Thanks to the work of [Oded Shopen](https://github.com/odedia), a chatbot using **Generative AI** has been added to the famous Spring Petclinic application.

@@ -1,0 +1,7 @@
+{
+  "rules": [
+    { "excludeClasses": "**" },
+    { "includeClasses": "org.beehive.jitllm.**" },
+    { "includeClasses": "uk.ac.manchester.tornado.**" }
+  ]
+}

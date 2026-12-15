@@ -17,8 +17,10 @@
 package org.springframework.samples.petclinic.genai;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -40,9 +42,16 @@ public class PetclinicChatClient {
 	}
 
 	@PostMapping("/chat")
-	public String exchange(@RequestBody String query) {
+	public String exchange(@RequestBody String query,
+			@RequestHeader(name = "X-Conversation-Id", defaultValue = "default") String conversationId) {
 		// All chatbot messages go through this endpoint and are passed to the LLM
-		return this.chatClient.prompt().user(u -> u.text(query)).call().content();
+		// Spring AI 2.1's chat memory needs a conversation id: one conversation, as
+		// before
+		return this.chatClient.prompt()
+			.user(u -> u.text(query))
+			.advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+			.call()
+			.content();
 	}
 
 }

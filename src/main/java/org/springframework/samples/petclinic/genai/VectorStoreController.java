@@ -26,10 +26,10 @@ import org.springframework.ai.document.DocumentReader;
 import org.springframework.ai.reader.JsonReader;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -56,14 +56,21 @@ public class VectorStoreController {
 
 	private final VetRepository vetRepository;
 
-	public VectorStoreController(VectorStore vectorStore, VetRepository vetRepository) {
+	// The pre-embedded store matches one embedding model only: vectorstore.json holds
+	// OpenAI's 1536-dimension vectors. A local embedding model points this at a file of
+	// its own, which is written on the first start.
+	private final Resource vectorStoreResource;
+
+	public VectorStoreController(VectorStore vectorStore, VetRepository vetRepository,
+			@Value("${petclinic.ai.vectorstore:classpath:vectorstore.json}") Resource vectorStoreResource) {
 		this.vectorStore = vectorStore;
 		this.vetRepository = vetRepository;
+		this.vectorStoreResource = vectorStoreResource;
 	}
 
 	@EventListener
 	public void loadVetDataToVectorStoreOnStartup(ApplicationStartedEvent event) throws IOException {
-		Resource resource = new ClassPathResource("vectorstore.json");
+		Resource resource = this.vectorStoreResource;
 
 		// Check if file exists
 		if (resource.exists()) {
@@ -88,7 +95,8 @@ public class VectorStoreController {
 		this.vectorStore.add(documents);
 
 		if (vectorStore instanceof SimpleVectorStore) {
-			var file = File.createTempFile("vectorstore", ".json");
+			File file = resource.isFile() ? resource.getFile() : File.createTempFile("vectorstore", ".json");
+			file.getAbsoluteFile().getParentFile().mkdirs();
 			((SimpleVectorStore) this.vectorStore).save(file);
 			logger.info("vector store contents written to {}", file.getAbsolutePath());
 		}

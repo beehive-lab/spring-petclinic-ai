@@ -5,7 +5,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.0</version>
+    <version>4.2.0</version>
   </parent>
 
   <groupId>org.springframework.samples</groupId>
@@ -36,7 +36,8 @@
     <maven-checkstyle.version>3.6.0</maven-checkstyle.version>
     <nohttp-checkstyle.version>0.0.11</nohttp-checkstyle.version>
     <spring-format.version>0.0.47</spring-format.version>
-    <spring-ai.version>2.0.0-M1</spring-ai.version>
+    <spring-ai.version>2.1.0</spring-ai.version>
+    <jitllm.version>3.1.1-jdk22plus</jitllm.version>
   </properties>
 
   <dependencies>
@@ -70,6 +71,11 @@
       <artifactId>spring-boot-starter-webmvc</artifactId>
     </dependency>
 
+    <!-- PetClinic's AI code still uses Jackson 2, which Spring AI 2.1 no longer brings in -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
     <dependency>
       <groupId>javax.cache</groupId>
       <artifactId>cache-api</artifactId>
@@ -488,6 +494,74 @@
           <artifactId>spring-ai-starter-model-ollama</artifactId>
         </dependency>
       </dependencies>
+    </profile>
+    <!-- jitLLM: the model runs inside this JVM, on the GPU through TornadoVM (CUDA, OpenCL or Metal) -->
+    <profile>
+      <id>jitllm</id>
+      <properties>
+        <java.version>25</java.version>
+        <!-- the TornadoVM backend a native image is built for: metal, cuda or opencl -->
+        <tornadovm.modules>tornado.runtime,tornado.drivers.common,tornado.drivers.metal</tornadovm.modules>
+      </properties>
+      <dependencies>
+        <dependency>
+          <groupId>io.github.beehive-lab</groupId>
+          <artifactId>jitllm-spring-ai-spring-boot-starter</artifactId>
+          <version>${jitllm.version}</version>
+        </dependency>
+      </dependencies>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>build-helper-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>add-jitllm-sources</id>
+                <phase>generate-sources</phase>
+                <goals>
+                  <goal>add-source</goal>
+                </goals>
+                <configuration>
+                  <sources>
+                    <source>src/jitllm/java</source>
+                  </sources>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- native:compile (with -Pnative): TornadoVM's modules and FFM, the metadata that
+               native/build-jitllm-native.sh traced on the GPU is in target/classes/META-INF/native-image -->
+          <plugin>
+            <groupId>org.graalvm.buildtools</groupId>
+            <artifactId>native-maven-plugin</artifactId>
+            <configuration>
+              <imageName>petclinic-jitllm</imageName>
+              <buildArgs>
+                <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
+                <buildArg>-H:+ForeignAPISupport</buildArg>
+                <buildArg>--enable-native-access=ALL-UNNAMED,${tornadovm.modules}</buildArg>
+                <buildArg>-p</buildArg>
+                <buildArg>${env.TORNADOVM_HOME}/share/java/tornado</buildArg>
+                <buildArg>--add-modules</buildArg>
+                <buildArg>jdk.unsupported,java.management,jdk.management,jdk.incubator.vector,${tornadovm.modules}</buildArg>
+                <buildArg>--add-opens</buildArg>
+                <buildArg>java.base/java.lang=tornado.runtime</buildArg>
+              </buildArgs>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+              <compilerArgs>
+                <arg>--add-modules</arg>
+                <arg>jdk.incubator.vector</arg>
+              </compilerArgs>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
     </profile>
   </profiles>
 </project>
