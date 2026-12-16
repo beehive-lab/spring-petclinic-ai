@@ -7,7 +7,6 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${JAVA_HOME:=$HOME/.sdkman/candidates/java/25.0.2-tem}"
-: "${TORNADOVM_HOME:=$HOME/.sdkman/candidates/tornadovm/8.2.0-jdk22plus-metal}"
 export PATH=$JAVA_HOME/bin:$PATH
 thinking=()
 if [[ ${THINKING:-0} == 1 ]]; then
@@ -16,10 +15,10 @@ if [[ ${THINKING:-0} == 1 ]]; then
 fi
 if [[ ${NATIVE:-0} == 1 ]]; then  # the GraalVM native image from native/build-jitllm-native.sh
     exec target/native/petclinic-jitllm -Duse.tornadovm=true -Dtornado.device.memory="${TORNADO_DEVICE_MEMORY:-16GB}" \
-        -Djava.library.path="$TORNADOVM_HOME/lib" \
         --spring.profiles.active=jitllm ${thinking[@]+"${thinking[@]}"} "$@"
 fi
-exec java @"$TORNADOVM_HOME/tornado-argfile" \
+# TornadoVM comes from Maven Central with the app (no SDK): its drivers reach the GPU through FFM
+exec java --enable-native-access=ALL-UNNAMED \
     --add-modules jdk.incubator.vector \
     -Duse.tornadovm=true \
     -Dtornado.device.memory="${TORNADO_DEVICE_MEMORY:-16GB}" \

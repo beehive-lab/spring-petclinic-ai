@@ -4,7 +4,7 @@
 
 ## Run the assistant on your own GPU with jitLLM
 
-This branch adds a `jitllm` profile: the chatbot's model runs **inside the PetClinic JVM, on your
+This branch adds a `jitllm` profile (jitLLM 3.2.0, TornadoVM 8.3.0): the chatbot's model runs **inside the PetClinic JVM, on your
 GPU**, through [jitLLM](https://github.com/beehive-lab/jitllm) and
 [TornadoVM](https://github.com/beehive-lab/TornadoVM). No API key, no model server. The
 `ChatClient`, tools, chat memory and vector store are unchanged: jitLLM's Spring Boot starter provides
@@ -13,8 +13,9 @@ adds an `EmbeddingModel` over jitLLM's `EmbeddingSession` for the vets' vector s
 
 You need:
 - JDK 25 (Spring Boot 4.2, Spring AI 2.1)
-- the TornadoVM SDK for your GPU, e.g. `sdk install tornadovm 8.2.0-jdk22plus-metal` on Apple
-  Silicon (`-cuda` or `-opencl` elsewhere), which sets `TORNADOVM_HOME`
+- a GPU TornadoVM supports. TornadoVM itself comes from Maven Central with the app, no SDK to
+  install: the profile uses `tornado-drivers-metal` (Apple Silicon); switch it to
+  `tornado-drivers-cuda` or `tornado-drivers-opencl` in `pom.xml` for NVIDIA, AMD or Intel GPUs
 - [Qwen3-8B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-8B-GGUF) in `~/LLMModels/` and
   [Qwen3-Embedding-0.6B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) in
   `~/models/` (or set the paths in
@@ -22,7 +23,8 @@ You need:
 
 ```bash
 ./mvnw -Pjitllm,'!openai' -DskipTests package
-./run-jitllm.sh            # java @$TORNADOVM_HOME/tornado-argfile ... -jar ... --spring.profiles.active=jitllm
+./run-jitllm.sh            # java --enable-native-access=ALL-UNNAMED --add-modules jdk.incubator.vector
+                           #      -Duse.tornadovm=true -jar ... --spring.profiles.active=jitllm
 ```
 
 Open http://localhost:8080 and ask the chatbot the questions below. The first answer takes about
@@ -34,6 +36,10 @@ on the GPU and saved to `data/`.
   `PETCLINIC_JAR=target/aot-jitllm/petclinic-jitllm.jar JAVA_OPTS=-XX:AOTCache=target/aot-jitllm/app.aot ./run-jitllm.sh`.
 - GraalVM native image, GPU included: `native/build-jitllm-native.sh` (needs GraalVM 25 and one
   tracing run on the GPU, which the script does), then `NATIVE=1 ./run-jitllm.sh`.
+- Apple MLX prefill (optional): add `io.github.beehive-lab:tornado-mlx` to the profile, run
+  `brew install mlx`, and start with
+  `TORNADO_DEVICE_MEMORY=24GB JAVA_OPTS=-XX:MaxDirectMemorySize=24g ./run-jitllm.sh`. With
+  Qwen3-8B Q8_0 on an M4 Pro it was slower than jitLLM's own kernels, so the profile leaves it out.
 
 Benchmarks against Spring AI + Ollama are in
 [beehive-lab/bench-spring-petclinic-ai](https://github.com/beehive-lab/bench-spring-petclinic-ai).

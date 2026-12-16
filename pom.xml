@@ -37,7 +37,8 @@
     <nohttp-checkstyle.version>0.0.11</nohttp-checkstyle.version>
     <spring-format.version>0.0.47</spring-format.version>
     <spring-ai.version>2.1.0</spring-ai.version>
-    <jitllm.version>3.1.1-jdk22plus</jitllm.version>
+    <jitllm.version>3.2.0-jdk22plus</jitllm.version>
+    <tornadovm.version>8.3.0-jdk22plus</tornadovm.version>
   </properties>
 
   <dependencies>
@@ -500,14 +501,29 @@
       <id>jitllm</id>
       <properties>
         <java.version>25</java.version>
-        <!-- the TornadoVM backend a native image is built for: metal, cuda or opencl -->
-        <tornadovm.modules>tornado.runtime,tornado.drivers.common,tornado.drivers.metal</tornadovm.modules>
       </properties>
       <dependencies>
         <dependency>
           <groupId>io.github.beehive-lab</groupId>
           <artifactId>jitllm-spring-ai-spring-boot-starter</artifactId>
           <version>${jitllm.version}</version>
+        </dependency>
+        <!-- TornadoVM from Maven Central (no SDK): jitLLM declares it as provided. The drivers bind
+             the GPU through FFM; pick the backend: tornado-drivers-metal, -cuda or -opencl -->
+        <dependency>
+          <groupId>io.github.beehive-lab</groupId>
+          <artifactId>tornado-api</artifactId>
+          <version>${tornadovm.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>io.github.beehive-lab</groupId>
+          <artifactId>tornado-runtime</artifactId>
+          <version>${tornadovm.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>io.github.beehive-lab</groupId>
+          <artifactId>tornado-drivers-metal</artifactId>
+          <version>${tornadovm.version}</version>
         </dependency>
       </dependencies>
       <build>
@@ -530,7 +546,7 @@
               </execution>
             </executions>
           </plugin>
-          <!-- native:compile (with -Pnative): TornadoVM's modules and FFM, the metadata that
+          <!-- native:compile (with -Pnative): FFM and the Vector API; the metadata that
                native/build-jitllm-native.sh traced on the GPU is in target/classes/META-INF/native-image -->
           <plugin>
             <groupId>org.graalvm.buildtools</groupId>
@@ -540,13 +556,11 @@
               <buildArgs>
                 <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
                 <buildArg>-H:+ForeignAPISupport</buildArg>
-                <buildArg>--enable-native-access=ALL-UNNAMED,${tornadovm.modules}</buildArg>
-                <buildArg>-p</buildArg>
-                <buildArg>${env.TORNADOVM_HOME}/share/java/tornado</buildArg>
+                <buildArg>--enable-native-access=ALL-UNNAMED</buildArg>
                 <buildArg>--add-modules</buildArg>
-                <buildArg>jdk.unsupported,java.management,jdk.management,jdk.incubator.vector,${tornadovm.modules}</buildArg>
+                <buildArg>jdk.unsupported,java.management,jdk.management,jdk.incubator.vector</buildArg>
                 <buildArg>--add-opens</buildArg>
-                <buildArg>java.base/java.lang=tornado.runtime</buildArg>
+                <buildArg>java.base/java.lang=ALL-UNNAMED</buildArg>
               </buildArgs>
             </configuration>
           </plugin>

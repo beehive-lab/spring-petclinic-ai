@@ -13,6 +13,6 @@ dir=target/aot-$b
 rm -rf "$dir"
 jar=${JAR:-$(ls target/spring-petclinic-ai-*-SNAPSHOT.jar)}
 java -Djarmode=tools -jar "$jar" extract --destination "$dir"
-mv "$dir/$(basename "$jar")" "$dir/petclinic-$b.jar"
+[[ $(basename "$jar") == petclinic-$b.jar ]] || mv "$dir/$(basename "$jar")" "$dir/petclinic-$b.jar"
 PETCLINIC_JAR=$dir/petclinic-$b.jar JAVA_OPTS="-XX:AOTCacheOutput=$dir/app.aot -Dspring.context.exit=onRefresh" ./run-$b.sh
 ls -la "$dir/app.aot"
